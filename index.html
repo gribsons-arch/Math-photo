@@ -320,15 +320,15 @@
   <!-- API Key -->
   <div class="card">
     <details class="api-panel" id="api-details">
-      <summary>Anthropic API Key <span id="key-status-badge" class="key-status none">— not set</span></summary>
+      <summary>Groq API Key <span id="key-status-badge" class="key-status none">— not set</span></summary>
       <div class="inner">
-        <div class="note">⚠️ Your key is stored only in your browser's localStorage and is sent directly to Anthropic. It never passes through any server.</div>
+        <div class="note">⚠️ Your key is stored only in your browser's localStorage and is sent directly to Groq. It never passes through any server.</div>
         <div>
           <label for="api-key-input">API Key</label>
-          <input type="password" id="api-key-input" placeholder="sk-ant-api03-…" autocomplete="off">
+          <input type="password" id="api-key-input" placeholder="gsk_…" autocomplete="off">
         </div>
         <button class="save-key-btn" onclick="saveKey()">Save Key</button>
-        <p style="font-size:.82rem;color:var(--text-muted)">Get a free key at <strong>console.anthropic.com</strong></p>
+        <p style="font-size:.82rem;color:var(--text-muted)">Get a free key at <strong>console.groq.com</strong></p>
       </div>
     </details>
   </div>
@@ -402,7 +402,7 @@
 
 </main>
 
-<footer>MathLens · Powered by Claude AI · No data stored on servers · <a href="https://console.anthropic.com" style="color:var(--primary)">Get API Key</a></footer>
+<footer>MathLens · Powered by Groq AI · No data stored on servers · <a href="https://console.groq.com" style="color:var(--primary)">Get Free API Key</a></footer>
 
 <canvas id="snap-canvas" style="display:none"></canvas>
 
@@ -414,7 +414,7 @@
 
   // ── Init ──
   window.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem('mathLensKey');
+    const saved = localStorage.getItem('mathLensGroqKey');
     if (saved) {
       document.getElementById('api-key-input').value = saved;
       setKeyStatus(true);
@@ -426,8 +426,8 @@
   function saveKey() {
     const val = document.getElementById('api-key-input').value.trim();
     if (!val) { showError('Please enter an API key.'); return; }
-    if (!val.startsWith('sk-ant-')) { showError('That doesn\'t look like an Anthropic API key (should start with sk-ant-).'); return; }
-    localStorage.setItem('mathLensKey', val);
+    if (!val.startsWith('gsk_')) { showError('That doesn\'t look like a Groq API key (should start with gsk_).'); return; }
+    localStorage.setItem('mathLensGroqKey', val);
     setKeyStatus(true);
     document.getElementById('api-details').removeAttribute('open');
     clearError();
@@ -524,10 +524,10 @@
 
   // ── Solve ──
   async function solve() {
-    const key = localStorage.getItem('mathLensKey');
+    const key = localStorage.getItem('mathLensGroqKey');
     if (!key) {
       document.getElementById('api-details').setAttribute('open', '');
-      showError('Please save your Anthropic API key first (⚙️ above).');
+      showError('Please save your Groq API key first (⚙️ above).');
       return;
     }
     if (!imageBase64) { showError('Please upload an image first.'); return; }
@@ -551,21 +551,19 @@ Respond with ONLY valid JSON in this exact format (no markdown fences, no extra 
 For youtube_queries provide 3 specific YouTube search terms to help a student learn this topic.`;
 
     try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true'
+          'authorization': 'Bearer ' + key
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
+          model: 'meta-llama/llama-4-scout-17b-16e-instruct',
           max_tokens: 2048,
           messages: [{
             role: 'user',
             content: [
-              { type: 'image', source: { type: 'base64', media_type: imageMime, data: imageBase64 } },
+              { type: 'image_url', image_url: { url: `data:${imageMime};base64,${imageBase64}` } },
               { type: 'text', text: prompt }
             ]
           }]
@@ -577,12 +575,12 @@ For youtube_queries provide 3 specific YouTube search terms to help a student le
         const msg = err?.error?.message || resp.statusText;
         if (resp.status === 401) throw new Error('Invalid API key. Check your key in ⚙️ settings.');
         if (resp.status === 429) throw new Error('Rate limit reached. Wait a moment and try again.');
-        if (resp.status === 400 && msg.includes('image')) throw new Error('Image may be too large or in an unsupported format. Try a smaller JPEG.');
+        if (resp.status === 400) throw new Error('Bad request — image may be too large or unsupported. Try a smaller JPEG.');
         throw new Error(`API error ${resp.status}: ${msg}`);
       }
 
       const data   = await resp.json();
-      const raw    = data.content?.[0]?.text || '';
+      const raw    = data.choices?.[0]?.message?.content || '';
       let parsed;
       try {
         // Strip any accidental markdown fences
