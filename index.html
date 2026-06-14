@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathLens — AI Math Problem Solver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --primary: #4F46E5;
+    --primary-dark: #3730A3;
+    --primary-light: #EEF2FF;
+    --success: #059669;
+    --success-light: #ECFDF5;
+    --danger: #DC2626;
+    --danger-light: #FEF2F2;
+    --warning: #D97706;
+    --warning-light: #FFFBEB;
+    --yt: #FF0000;
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --text-muted: #64748B;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+    --shadow-lg: 0 10px 40px rgba(79,70,229,.15);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --border: #334155;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --primary-light: #1E1B4B;
+      --success-light: #022C22;
+      --danger-light: #450A0A;
+      --warning-light: #312107;
+    }
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Hero ── */
+  header {
+    background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+    color: #fff;
+    padding: 3rem 1rem 4rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: 'π  ∑  ∫  √  ∞  ∂  Δ  θ  λ  μ  σ  φ  ω  α  β  γ';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    opacity: .08;
+    letter-spacing: 1.2rem;
+    word-spacing: 2rem;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  header h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -.02em; }
+  header p  { margin-top: .5rem; opacity: .85; font-size: 1.05rem; max-width: 480px; margin-inline: auto; }
+
+  /* ── Layout ── */
+  main { max-width: 820px; margin: -2rem auto 4rem; padding: 0 1rem; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.25rem;
+  }
+
+  /* ── API Key panel ── */
+  details.api-panel summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .95rem;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--primary);
+  }
+  details.api-panel summary::before { content: '⚙️'; }
+  details.api-panel summary::after  { content: '▾'; margin-left: auto; }
+  details.api-panel[open] summary::after { content: '▴'; }
+  details.api-panel .inner { margin-top: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+  details.api-panel .note  { font-size: .82rem; color: var(--text-muted); background: var(--warning-light); border: 1px solid var(--warning); border-radius: 8px; padding: .6rem .8rem; }
+
+  label { font-weight: 500; font-size: .9rem; }
+
+  input[type="password"], input[type="text"] {
+    width: 100%;
+    padding: .6rem .9rem;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: .95rem;
+    margin-top: .3rem;
+    transition: border-color .2s;
+  }
+  input:focus { outline: none; border-color: var(--primary); }
+
+  .save-key-btn {
+    align-self: flex-start;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    padding: .5rem 1.25rem;
+    border-radius: 8px;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .save-key-btn:hover { background: var(--primary-dark); }
+
+  .key-status { font-size: .85rem; font-weight: 500; }
+  .key-status.ok   { color: var(--success); }
+  .key-status.none { color: var(--warning); }
+
+  /* ── Upload zone ── */
+  .upload-zone {
+    border: 2.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .upload-zone.drag-over {
+    border-color: var(--primary);
+    background: var(--primary-light);
+  }
+  .upload-zone .icon { font-size: 2.8rem; margin-bottom: .5rem; }
+  .upload-zone p { color: var(--text-muted); font-size: .95rem; }
+  .upload-zone strong { color: var(--primary); }
+  #file-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .btn-row { display: flex; gap: .75rem; margin-top: 1rem; flex-wrap: wrap; justify-content: center; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .6rem 1.2rem;
+    border-radius: 8px;
+    font-size: .9rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  /* ── Preview ── */
+  #preview-wrap { display: none; margin-top: 1rem; }
+  #preview-img  {
+    max-width: 100%;
+    max-height: 360px;
+    border-radius: 8px;
+    display: block;
+    margin: 0 auto;
+    box-shadow: var(--shadow);
+    object-fit: contain;
+  }
+  .preview-actions { display: flex; justify-content: center; gap: .75rem; margin-top: .75rem; }
+
+  /* ── Solve button ── */
+  #solve-btn {
+    width: 100%;
+    padding: .9rem;
+    font-size: 1.05rem;
+    border-radius: var(--radius);
+    margin-top: .25rem;
+  }
+
+  /* ── Spinner ── */
+  #loading { display: none; text-align: center; padding: 2rem; }
+  .spinner {
+    width: 44px; height: 44px;
+    border: 4px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    margin: 0 auto 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Results ── */
+  #results { display: none; }
+
+  .result-card { border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+  .result-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: .75rem; display: flex; align-items: center; gap: .45rem; }
+
+  .problem-card { background: var(--primary-light); border: 1px solid #C7D2FE; }
+  .problem-card h3 { color: var(--primary); }
+  .problem-text { font-size: 1.05rem; font-weight: 500; }
+
+  .badge {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    font-size: .78rem;
+    font-weight: 600;
+    padding: .2rem .7rem;
+    border-radius: 99px;
+    letter-spacing: .02em;
+  }
+
+  .solution-card { background: var(--surface); border: 1px solid var(--border); }
+  .solution-card h3 { color: var(--text); }
+  .steps { display: flex; flex-direction: column; gap: .6rem; }
+  .step {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: .6rem;
+    align-items: start;
+  }
+  .step-num {
+    width: 28px; height: 28px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: .78rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .step-text { font-size: .95rem; padding-top: 3px; }
+
+  .mistakes-card.good { background: var(--success-light); border: 1px solid #6EE7B7; }
+  .mistakes-card.bad  { background: var(--danger-light);  border: 1px solid #FECACA; }
+  .mistakes-card.good h3 { color: var(--success); }
+  .mistakes-card.bad  h3 { color: var(--danger); }
+
+  /* ── YouTube ── */
+  .yt-card { background: var(--surface); border: 1px solid var(--border); }
+  .yt-card h3 { color: #FF0000; }
+  .yt-links { display: flex; flex-direction: column; gap: .6rem; }
+  .yt-link {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .65rem .9rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: .9rem;
+    font-weight: 500;
+    transition: all .2s;
+  }
+  .yt-link:hover { border-color: #FF0000; color: #FF0000; background: #FFF1F2; transform: translateX(3px); }
+  .yt-icon { font-size: 1.2rem; flex-shrink: 0; }
+
+  /* ── Error ── */
+  #error-box {
+    display: none;
+    background: var(--danger-light);
+    border: 1px solid #FECACA;
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    color: var(--danger);
+    font-size: .92rem;
+    margin-bottom: 1rem;
+  }
+
+  /* ── Camera ── */
+  #camera-wrap { display: none; margin-top: 1rem; }
+  #camera-video { width: 100%; max-height: 320px; border-radius: 8px; background: #000; }
+
+  /* ── Footer ── */
+  footer { text-align: center; padding: 2rem 1rem; color: var(--text-muted); font-size: .82rem; }
+
+  @media (max-width: 500px) {
+    header { padding: 2rem 1rem 3rem; }
+    .card { padding: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📐 MathLens</h1>
+  <p>Snap a photo of any math problem — get a full solution, mistake analysis, and learning videos instantly.</p>
+</header>
+
+<main>
+
+  <!-- API Key -->
+  <div class="card">
+    <details class="api-panel" id="api-details">
+      <summary>Anthropic API Key <span id="key-status-badge" class="key-status none">— not set</span></summary>
+      <div class="inner">
+        <div class="note">⚠️ Your key is stored only in your browser's localStorage and is sent directly to Anthropic. It never passes through any server.</div>
+        <div>
+          <label for="api-key-input">API Key</label>
+          <input type="password" id="api-key-input" placeholder="sk-ant-api03-…" autocomplete="off">
+        </div>
+        <button class="save-key-btn" onclick="saveKey()">Save Key</button>
+        <p style="font-size:.82rem;color:var(--text-muted)">Get a free key at <strong>console.anthropic.com</strong></p>
+      </div>
+    </details>
+  </div>
+
+  <!-- Upload -->
+  <div class="card">
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="icon">📷</div>
+      <p><strong>Click to upload</strong> or drag &amp; drop a photo</p>
+      <p style="margin-top:.3rem;font-size:.82rem;">JPEG · PNG · WebP · GIF</p>
+    </div>
+
+    <div id="camera-wrap">
+      <video id="camera-video" autoplay playsinline></video>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="snapPhoto()">📸 Snap Photo</button>
+        <button class="btn btn-secondary" onclick="stopCamera()">✕ Cancel</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="startCamera()">📲 Use Camera</button>
+      <button class="btn btn-secondary" onclick="clearImage()">🗑 Clear</button>
+    </div>
+
+    <div id="preview-wrap">
+      <img id="preview-img" alt="Math problem preview">
+    </div>
+
+    <button class="btn btn-primary" id="solve-btn" onclick="solve()" disabled>
+      ✨ Analyze &amp; Solve
+    </button>
+  </div>
+
+  <!-- Error -->
+  <div id="error-box"></div>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="spinner"></div>
+    <p style="color:var(--text-muted);font-size:.95rem;">Analyzing your math problem…</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="result-card problem-card" id="r-problem">
+      <h3>📝 Problem Identified <span id="r-topic" class="badge"></span></h3>
+      <p class="problem-text" id="r-problem-text"></p>
+    </div>
+
+    <div class="result-card solution-card card">
+      <h3>🧮 Step-by-Step Solution</h3>
+      <div class="steps" id="r-steps"></div>
+    </div>
+
+    <div class="result-card mistakes-card" id="r-mistakes-card">
+      <h3 id="r-mistakes-title"></h3>
+      <p id="r-mistakes-text" style="font-size:.95rem;"></p>
+    </div>
+
+    <div class="result-card yt-card card">
+      <h3>▶ Learn More on YouTube</h3>
+      <div class="yt-links" id="r-yt"></div>
+    </div>
+
+    <div style="text-align:center;margin-top:1rem;">
+      <button class="btn btn-secondary" onclick="resetAll()">🔄 Try Another Problem</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>MathLens · Powered by Claude AI · No data stored on servers · <a href="https://console.anthropic.com" style="color:var(--primary)">Get API Key</a></footer>
+
+<canvas id="snap-canvas" style="display:none"></canvas>
+
+<script>
+  // ── State ──
+  let imageBase64 = null;
+  let imageMime   = 'image/jpeg';
+  let stream      = null;
+
+  // ── Init ──
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem('mathLensKey');
+    if (saved) {
+      document.getElementById('api-key-input').value = saved;
+      setKeyStatus(true);
+    }
+    setupDrop();
+  });
+
+  // ── API Key ──
+  function saveKey() {
+    const val = document.getElementById('api-key-input').value.trim();
+    if (!val) { showError('Please enter an API key.'); return; }
+    if (!val.startsWith('sk-ant-')) { showError('That doesn\'t look like an Anthropic API key (should start with sk-ant-).'); return; }
+    localStorage.setItem('mathLensKey', val);
+    setKeyStatus(true);
+    document.getElementById('api-details').removeAttribute('open');
+    clearError();
+  }
+
+  function setKeyStatus(ok) {
+    const el = document.getElementById('key-status-badge');
+    if (ok) { el.textContent = '✓ saved'; el.className = 'key-status ok'; }
+    else     { el.textContent = '— not set'; el.className = 'key-status none'; }
+  }
+
+  // ── Drop Zone ──
+  function setupDrop() {
+    const zone  = document.getElementById('drop-zone');
+    const input = document.getElementById('file-input');
+
+    zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+    input.addEventListener('change', e => {
+      if (e.target.files[0]) loadFile(e.target.files[0]);
+    });
+  }
+
+  function loadFile(file) {
+    if (!file.type.startsWith('image/')) { showError('Please upload an image file.'); return; }
+    clearError();
+    const reader = new FileReader();
+    reader.onload = ev => {
+      imageMime   = file.type || 'image/jpeg';
+      imageBase64 = ev.target.result.split(',')[1];
+      showPreview(ev.target.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function showPreview(src) {
+    document.getElementById('preview-img').src = src;
+    document.getElementById('preview-wrap').style.display = 'block';
+    document.getElementById('solve-btn').disabled = false;
+    document.getElementById('results').style.display = 'none';
+  }
+
+  // ── Camera ──
+  async function startCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      document.getElementById('camera-video').srcObject = stream;
+      document.getElementById('camera-wrap').style.display = 'block';
+      document.getElementById('drop-zone').style.display = 'none';
+    } catch (e) {
+      showError('Camera not accessible: ' + e.message);
+    }
+  }
+
+  function snapPhoto() {
+    const video  = document.getElementById('camera-video');
+    const canvas = document.getElementById('snap-canvas');
+    canvas.width  = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/jpeg', .92);
+    imageMime   = 'image/jpeg';
+    imageBase64 = dataUrl.split(',')[1];
+    showPreview(dataUrl);
+    stopCamera();
+  }
+
+  function stopCamera() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById('camera-wrap').style.display = 'none';
+    document.getElementById('drop-zone').style.display = 'block';
+  }
+
+  // ── Clear ──
+  function clearImage() {
+    imageBase64 = null;
+    document.getElementById('preview-wrap').style.display  = 'none';
+    document.getElementById('results').style.display       = 'none';
+    document.getElementById('solve-btn').disabled          = true;
+    document.getElementById('file-input').value            = '';
+    clearError();
+  }
+
+  function resetAll() {
+    clearImage();
+    document.getElementById('results').style.display = 'none';
+  }
+
+  // ── Solve ──
+  async function solve() {
+    const key = localStorage.getItem('mathLensKey');
+    if (!key) {
+      document.getElementById('api-details').setAttribute('open', '');
+      showError('Please save your Anthropic API key first (⚙️ above).');
+      return;
+    }
+    if (!imageBase64) { showError('Please upload an image first.'); return; }
+
+    clearError();
+    document.getElementById('loading').style.display  = 'block';
+    document.getElementById('results').style.display  = 'none';
+    document.getElementById('solve-btn').disabled     = true;
+
+    const prompt = `You are a math tutor. Analyze this math problem image carefully.
+
+Respond with ONLY valid JSON in this exact format (no markdown fences, no extra text):
+{
+  "problem": "State the math problem you see",
+  "topic": "The math topic (e.g. Quadratic Equations, Derivatives, Fractions)",
+  "solution": "Full step-by-step solution. Separate each step with a newline starting with a number and period, e.g. 1. Do this  2. Then this",
+  "mistakes": "Any mistakes visible in the student's work, or 'No mistakes found' if the work looks correct or there is no student work shown",
+  "youtube_queries": ["search query 1", "search query 2", "search query 3"]
+}
+
+For youtube_queries provide 3 specific YouTube search terms to help a student learn this topic.`;
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 2048,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: imageMime, data: imageBase64 } },
+              { type: 'text', text: prompt }
+            ]
+          }]
+        })
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        const msg = err?.error?.message || resp.statusText;
+        if (resp.status === 401) throw new Error('Invalid API key. Check your key in ⚙️ settings.');
+        if (resp.status === 429) throw new Error('Rate limit reached. Wait a moment and try again.');
+        if (resp.status === 400 && msg.includes('image')) throw new Error('Image may be too large or in an unsupported format. Try a smaller JPEG.');
+        throw new Error(`API error ${resp.status}: ${msg}`);
+      }
+
+      const data   = await resp.json();
+      const raw    = data.content?.[0]?.text || '';
+      let parsed;
+      try {
+        // Strip any accidental markdown fences
+        const clean = raw.replace(/^```(?:json)?\n?/m, '').replace(/\n?```$/m, '').trim();
+        parsed = JSON.parse(clean);
+      } catch {
+        throw new Error('Could not parse the AI response. Please try again.');
+      }
+
+      renderResults(parsed);
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('solve-btn').disabled    = false;
+    }
+  }
+
+  // ── Render ──
+  function renderResults(d) {
+    // Problem + topic
+    document.getElementById('r-problem-text').textContent = d.problem || '(could not identify)';
+    document.getElementById('r-topic').textContent        = d.topic   || '';
+
+    // Steps
+    const stepsEl = document.getElementById('r-steps');
+    stepsEl.innerHTML = '';
+    const rawSolution = d.solution || '';
+    // Try to split by numbered steps
+    const lines  = rawSolution.split(/\n/).map(l => l.trim()).filter(Boolean);
+    const steps  = [];
+    let   current = '';
+    for (const line of lines) {
+      if (/^\d+[\.\)]/.test(line)) {
+        if (current) steps.push(current);
+        current = line.replace(/^\d+[\.\)]\s*/, '');
+      } else {
+        current += (current ? ' ' : '') + line;
+      }
+    }
+    if (current) steps.push(current);
+    if (!steps.length) steps.push(rawSolution);
+
+    steps.forEach((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'step';
+      div.innerHTML = `<div class="step-num">${i + 1}</div><div class="step-text">${escHtml(s)}</div>`;
+      stepsEl.appendChild(div);
+    });
+
+    // Mistakes
+    const mistakesCard = document.getElementById('r-mistakes-card');
+    const mistakesText = (d.mistakes || '').trim();
+    const noMistake    = /^no mistake/i.test(mistakesText) || mistakesText === '';
+    mistakesCard.className = 'result-card mistakes-card ' + (noMistake ? 'good' : 'bad');
+    document.getElementById('r-mistakes-title').textContent = noMistake ? '✅ No Mistakes Found' : '⚠️ Mistakes in Your Work';
+    document.getElementById('r-mistakes-text').textContent  = noMistake ? 'Great job! Your work appears correct.' : mistakesText;
+
+    // YouTube
+    const ytEl    = document.getElementById('r-yt');
+    ytEl.innerHTML = '';
+    const queries = Array.isArray(d.youtube_queries) ? d.youtube_queries : [];
+    queries.slice(0, 5).forEach(q => {
+      const a = document.createElement('a');
+      a.href        = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' tutorial math');
+      a.target      = '_blank';
+      a.rel         = 'noopener noreferrer';
+      a.className   = 'yt-link';
+      a.innerHTML   = `<span class="yt-icon">▶</span>${escHtml(q)}`;
+      ytEl.appendChild(a);
+    });
+
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Helpers ──
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = '⚠️ ' + msg;
+    el.style.display = 'block';
+  }
+  function clearError() { document.getElementById('error-box').style.display = 'none'; }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+</script>
+</body>
+</html>
